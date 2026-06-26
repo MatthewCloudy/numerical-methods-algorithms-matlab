@@ -1,0 +1,240 @@
+\documentclass[12pt]{article}
+
+\usepackage[T1]{polski}
+\usepackage[utf8x]{inputenc}
+\usepackage{minted}
+\usepackage{csquotes}
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{diagbox}
+\usepackage[strict]{changepage}
+\usepackage[letterpaper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+
+\title{Metody Numeryczne 2\\Raport LPP1}
+\author{Mateusz Chmurzyński (304021)}
+
+\begin{document}
+
+\maketitle
+
+\section{Zadanie}
+
+\begin{description}
+    \item[30.] Obliczanie całek $\iint_D f(x,y) \,dxdy$, gdzie $D = \{ (x,y) \in \mathbb{R}: x^2 + y^2 \leq 1 \}$ przez transformację na kwadrat $[-1,1] \times [-1,1]$ i zastosowanie złożonych 2-punktowych kwadratur Gaussa-Legendre'a ze względu na każdą zmienną.
+\end{description}
+
+\section{Wstęp}
+Metody Gaussa należą do bardzo dobrych metod przybliżania wartości całek oznaczonych, bo pozwalają osiągnąć najwyższy możliwy rząd kwadratury. Nadadzą się one również do obliczania całek podwójnych, gdzie złożoną kwadraturę policzymy dwa razy - najpierw po zmiennej $x$, następnie po zmiennej $y$ (będziemy obliczać tak naprawdę całki iterowane, bo obszar całkowania jest regularny). Jak wykazały przeprowadzone eksperymenty już dla niewielkiej ilości podprzedziałów złożonej kwadratury otrzymujemy dość dokładne wyniki.
+
+\section{Opis użytych metod}
+\subsection{Zmiana obszaru całkowania}
+
+Pierwszym podejściem w realizacji zadania jest zmiana obszaru całkowania. Transformujemy koło z brzegiem (opisane w sekcji 1 - zbiór $D$) na kwadrat $[-1,1] \times [-1,1]$, ponieważ wiele kwadratur podawanych w literaturze jest właśnie określane na przedziale $[0,1]$ bądź $[-1,1]$. Użyteczne to będzie w dalszej części realizacji.
+\\
+
+\noindent Do zmiany obszaru całkowania potrzebne nam będą nowe funkcje $u$ i $v$, które transformują koło na kwadrat, my wykorzystamy dwa takie zestawy $(u,v)$:
+\begin{itemize}
+    \item[(1)] $(u,v) = \left(x,y\sqrt{1-x^2}\right)$,
+    \item[(2)] $(u,v) = \left(\frac{1}{2}(x+1)\cos(\pi(y+1)),(\frac{1}{2}(x+1)\sin(\pi(y+1)\right)$.
+\end{itemize}
+\\
+
+\noindent Na funkcji podcałkowej $f$ wykonujemy podstawienie: $f(u(x,y),v(x,y))$. Otrzymaną funkcję wstawiamy do całki podwójnej domnażając wcześniej do niej moduł jakobianu (jest to konsekwencja zmiany obszaru całkowania). Jakobian to wyznacznik macierzy Jakobiego, która dla funkcji $u(x,y)$, $v(x,y)$ wygląda tak:
+\[
+J_{u,v}(x,y) = 
+\begin{bmatrix}
+\frac{\partial u}{\partial x}(x,y) & \frac{\partial u}{\partial y}(x,y) \\
+\frac{\partial v}{\partial x}(x,y) & \frac{\partial v}{\partial y}(x,y) \\
+\end{bmatrix}.
+\]
+\\
+\noindent Jakobiany dla powyższych zestawów funkcji:
+\begin{itemize}
+    \item[(1)] $\text{det(}J_{u,v}(x,y)\text{)} = \sqrt{1-x^2}$,
+    \item[(2)] $\text{det(}J_{u,v}(x,y)\text{)} = \frac{1}{4}\pi(x+1)$.
+\end{itemize}
+\\
+
+\noindent Podsumujmy - będziemy zajmować się taką całką ($K$ - kwadrat opisany w sekcji 1):
+\[
+    \iint_D f(x,y) \,dxdy = \iint_K f(u(x,y),v(x,y))\text{|det(}J_{u,v}(x,y)\text{)|} \,dxdy = 
+\]
+\[
+    = \int_{-1}^{1} \left( \int_{-1}^{1}f(u(x,y),v(x,y))\text{|det(}J_{u,v}(x,y)\text{)|} \,dx \right) \,dy.
+\]
+\\
+\noindent Będziemy używać zestawu (2), ponieważ funkcje $u$ i $v$ są nieskończenie gładkie, w przeciwieństwie do zestawu (1). Tutaj pojawiają się punkty nieciągłości pochodnych cząstkowych, spowodowane obecnością pierwiastków.
+
+\subsection{Zastosowanie kwadratury}
+Całkę
+\[
+    \int_{-1}^{1} g(x) \,dx
+\]
+przybliżamy prostą 2-punktową kwadraturą Gaussa-Legendre'a następująco
+\[
+    \int_{-1}^{1} g(x) \,dx = A_0g(x_0) + A_1g(x_1),
+\]
+gdzie $x_0$, $x_1$ są węzłami kwadratury, natomiast $A_0$ i $A_1$ to współczynniki kwadratury.
+\\
+
+\noindent W przypadku kwadratury zadanej na przedziale $[-1, 1]$ węzły i współczynniki są dane:
+\begin{itemize}
+    \item $x_0 = -\frac{\sqrt{3}}{3}$,
+    \item $x_1 = \frac{\sqrt{3}}{3}$,
+    \item $A_0 = A_1 = 1$.
+\end{itemize}
+\\
+
+\noindent Zadaną całkę będziemy wyznaczać używając kwadratury złożonej, to znaczy będziemy dzielić przedział $[-1,1]$ na $N$ równej długości podprzedziałów i na każdym będziemy stosować kwadraturę. Aby to wygodnie zrobić, weźmy konkretny jeden podprzedział z podziału $[a,b] \subset [-1,1]$. Zamieniamy granice całkowania $a$ i $b$ odpowiednio na $-1$ i $1$ i stosujemy kwadraturę opisaną wyżej w tej sekcji. Zmiana granic całkowania:
+\[
+    \int_{a}^{b} g(x) \,dx = \frac{b-a}{2}\int_{-1}^{1}g\left(\frac{(b-a)x+a+b}{2}\right)\,dx.
+\]
+Granicę zmieniamy dla każdego podprzedziału z podziału i stosujemy kwadraturę. Najpierw procedurę przeprowadzamy dla całki po zmiennej $x$, następnie sumujemy i powtarzamy dla zmiennej $y$. Suma będzie przybliżoną wartością całki podwójnej.
+
+\section{Opis eksperymentów i wyniki}
+\subsection{Badanie zbieżności metody}
+Sprawdzamy, czy metoda przy zwiększaniu ilości podprzedziałów jest zbieżna do dokładnej wartości całki. \\
+
+\noindent Całka (1) i tabela wyników:
+\\
+\[
+    \iint_D \left( x^2 + y^4 \right) \,dx\,dy = \frac{3\pi}{8} \quad{(1)}
+\]
+
+\begin{center}
+\begin{tabular}{ | m{5cm} | m{3cm}| } 
+  \hline
+  Liczba podprzedziałów $N$ & Błąd obliczeń\\ 
+  \hline
+   10 & 3.2725e-06 \\ 
+  \hline
+   50 & 5.2360e-09 \\
+  \hline
+   100 & 3.2725e-10 \\
+  \hline
+   200 & 2.0453e-11 \\
+  \hline
+   400 & 1.2783e-12 \\
+  \hline
+   800 & 8.0158e-14 \\
+  \hline
+   1500 & 7.1054e-15 \\
+  \hline
+   2000 & 1.9984e-15 \\
+  \hline
+\end{tabular}
+\end{center} \\
+
+\noindent Całka (2) i tabela wyników:
+\[
+    \iint_D \left( \sqrt{x^2+y^2}+1 \right) \,dx\,dy = \frac{5\pi}{3} \quad{(2)} 
+\]
+
+\begin{center}
+\begin{tabular}{ | m{5cm} | m{3cm}| } 
+  \hline
+  Liczba podprzedziałów $N$ & Błąd obliczeń\\
+  \hline
+   1 & 8.8818e-16 \\
+  \hline
+   10 & 8.8818e-16 \\ 
+  \hline
+   50 & 8.8818e-16 \\
+  \hline
+   100 & 8.8818e-16 \\
+  \hline
+   200 & 2.6645e-15 \\
+  \hline
+   400 & 8.8818e-16 \\
+  \hline
+   800 & 1.6875e-14\\
+  \hline
+   1500 & 2.1316e-14 \\
+  \hline
+\end{tabular}
+\end{center}
+\newpage
+\subsection{Zmiana błędu}
+Obserwujemy jak zmienia się błąd obliczeń przy zwiększaniu liczby podprzedziałów złożonej kwadratury zadaną ilość razy.
+
+\begin{center}
+\begin{tabular}{ | m{5cm} | m{3cm}| m{3cm} | m{3cm} | } 
+  \hline
+  Liczba podprzedziałów $N$ & Błąd obliczeń & Zmiana N & Zmiana błędu\\
+  \hline
+  10 & 3.2725e-06 & \multirow{2}{3cm}{10 razy} &\multirow{2}{3cm}{1.0000e+04 razy}\\
+  100 & 3.2725e-10 &  & \\ 
+  \hline
+  10 & 3.2725e-06 & \multirow{2}{3cm}{100 razy} &\multirow{2}{3cm}{1.0026e+08 razy}\\
+  1000 & 3.2641e-14 &  & \\ 
+  \hline
+  100 & 3.2725e-10 & \multirow{2}{3cm}{5 razy} &\multirow{2}{3cm}{6.2502e+02 razy}\\
+  500 & 5.2358e-13 &  & \\ 
+  \hline
+  40 & 1.2783e-08 & \multirow{2}{3cm}{4 razy} &\multirow{2}{3cm}{2.5600e+02 razy}\\
+  160 & 4.9934e-11 &  & \\ 
+  \hline
+  20 & 2.0453e-07 & \multirow{2}{3cm}{30 razy} &\multirow{2}{3cm}{8.1014e+05 razy}\\
+  600 & 2.5246e-13 &  & \\ 
+  \hline
+\end{tabular}
+\end{center}
+
+\subsection{Efektywność różnych podstawień przy zmianie obszaru}
+W projekcie wykorzystaliśmy dwie pary funkcji $u$ i $v$ opisanych w podsekcji 3.1. Przypomnijmy i wprowadźmy oznaczenia:
+
+\begin{itemize}
+    \item[(b)] $(u,v) = \left(x,y\sqrt{1-x^2}\right)$,
+    \item[(t)] $(u,v) = \left(\frac{1}{2}(x+1)\cos(\pi(y+1)),(\frac{1}{2}(x+1)\sin(\pi(y+1)\right)$.
+\end{itemize}
+\\
+
+\noindent Badamy znaczenie wyboru konkretnego zestawu funkcji na błąd obliczeń. Stosunek błędów obliczamy, dzieląc błąd z metody (b) przez błąd z metody (t).
+\\
+
+\noindent Całka (3) oraz tabela wyników:
+\[
+    \iint_D \left( \sqrt{1-x^2-y^2} \right) \,dx\,dy = \frac{2\pi}{3} \quad{(3)} 
+\]
+
+\begin{center}
+\begin{tabular}{ | m{2.3cm} | m{5cm}| m{3cm} | m{3cm} | } 
+  \hline
+  Podstawienie & Liczba podprzedziałów $N$ & Błąd obliczeń & Stosunek błędów\\
+  \hline
+  (t) & \multirow{2}{3cm}{1} & 7.7821e-02 &\multirow{2}{3cm}{1.0656e+00}\\
+  (b) & & 8.2929e-02 & \\ 
+  \hline
+  (t) & \multirow{2}{3cm}{20} & 7.3252e-04 &\multirow{2}{3cm}{1.1923e+00}\\
+  (b) &  & 8.7341e-04 & \\ 
+  \hline
+  (t) & \multirow{2}{3cm}{50} & 1.8408e-04 &\multirow{2}{3cm}{1.1972e+00}\\
+  (b) &  & 2.2038e-04 & \\ 
+  \hline
+  (t) & \multirow{2}{3cm}{300} & 1.2478e-05 &\multirow{2}{3cm}{1.1999e+00}\\
+  (b) &  & 1.4972e-05 & \\ 
+  \hline
+  (t) & \multirow{2}{3cm}{1000} & 2.0493e-06 &\multirow{2}{3cm}{1.2003e+00}\\
+  (b) &  & 2.4597e-06 & \\ 
+  \hline
+  (t) & \multirow{2}{3cm}{2000} & 7.2446e-07 &\multirow{2}{3cm}{1.2003e+00}\\
+  (b) &  & 8.6960e-07 & \\ 
+  \hline
+\end{tabular}
+\end{center}
+
+\section{Wnioski}
+Eksperyment opisany w podsekcji 4.1 dobrze pokazał, że zwiększając liczbę podprzedziałów złożonej kwadratury otrzymujemy coraz to mniejsze błędy, które obiektywnie są bliskie zeru.
+\\
+
+\noindent W badaniu w podsekcji 4.2 zauważamy pewną prawidłowość - jeżeli zwiększamy liczbę popdprzedziałów $x$ razy, to błąd maleje $x^4$ razy.
+\\
+
+\noindent Podczas badania efektywności różnych podstawień w sekcji 4.3 widać, że podstawienie zawierające funkcje trygonometryczne jest lepsze - funkcje sinus i cosinus są nieskończenie gładkie, w przeciwieństwie do funkcji pierwiastek, która ma nieciągłą pierwszą pochodną. Pierwiastek również wpływa na dokładność obliczeń, co przekłada się na niedokładność metody.
+\\
+
+\noindent Po wnikliwej analizie i badaniu złożonej 2-punktowej metody Gaussa-Legendre'a w odniesieniu do całek podwójnych nasuwają się oczywiste wnioski. Metoda ta dobrze nadaje się do numerycznych obliczeń, jest wydajna, bo potrzebujemy nieporównywalnie mniej przedziałów złożonej kwadratury, aby otrzymać porównywalne wyniki jak na przykład podczas używania kwadratur Newtona-Cotesa.
+\end{document}

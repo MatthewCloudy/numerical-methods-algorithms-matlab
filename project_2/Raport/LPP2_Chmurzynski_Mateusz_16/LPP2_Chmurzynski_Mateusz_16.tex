@@ -1,0 +1,314 @@
+\documentclass[12pt]{article}
+
+\usepackage[T1]{polski}
+\usepackage[utf8x]{inputenc}
+\usepackage{minted}
+\usepackage{csquotes}
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{diagbox}
+\usepackage[strict]{changepage}
+\usepackage[letterpaper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+
+\title{Metody Numeryczne 2\\Raport LPP2}
+\author{Mateusz Chmurzyński (304021)}
+
+\begin{document}
+
+\maketitle
+
+\section{Zadanie}
+
+\begin{description}
+    \item[16.] Obliczanie wskaźnika uwarunkowania macierzy $A \in \mathbb{R}^{n \times n}$, symetrycznej i dodatnio określonej $(\textrm{cond}_2(A) = \lambda_{min}^{-1}\lambda_{max})$. Do obliczenia $\lambda_{max}$ należy zastosować metodę potęgową, a do obliczania $\lambda_{min}^{-1}$ odwrotną metodę potęgową. Odpowiedni układ równań należy rozwiązać korzystając z rozkładu Cholesky'ego-Banachiewicza. Do rozwiązywania układów z macierzą trójkątną wolno użyć operatora "\textbackslash" lub funkcji \texttt{linsolve}.
+\end{description}
+
+\section{Wstęp}
+Metoda potęgowa wydaje się być prostym w zrozumieniu i implementacji sposobem obliczania dominującej wartości własnej macierzy. Najmniejszą wartość własną macierzy symetrycznej i dodatnio określonej możemy obliczyć, stosując metodę potęgową do macierzy odwrotnej do wyjściowej. Żeby natomiast uniknąć odwracania macierzy (co jest operacją numerycznie niebezpieczną), zastosujemy odwrotną metodę potegową. Ta zmodyfikowana metoda potęgowa pozwoli uniknąć nam odwracania macierzy, kosztem rozwiązywania układu równań, który rozwiążemy za pomocą rozkładu Cholesky'ego-Banachiewicza. Otrzymane wartości własne użyjemy do wyznaczenia wskaźnika uwarunkowania macierzy. Jak się okaże w eksperymentach, metody są i wydajne, i proste, i precyzyjne. 
+
+\section{Opis użytych metod}
+\subsection{Wyznaczanie największej wartości własnej}
+Oznaczmy największą wartość własną macierzy $A$ jako $\lambda_{max}$. Do jej wyznaczenia wykorzystamy metodę potęgową.
+\subsubsection{Metoda potęgowa}
+Metoda potęgowa jest metodą iteracyjną. W kolejnych powtórzeniach przybliżamy  wektor własny odpowiadający wartości własnej $\lambda_{max}$. Kolejne przybliżenia $x^{(k+1)}$ z poprzednimi łączy zależność
+\[
+    x^{(k+1)} = A \cdot x^{(k)}.
+\]
+Kolejne iteracje szybko będą zwiększać bądź zmniejszać wartości współrzędnych wektora. Aby uniknąć nadmiaru lub niedomiaru będziemy w każdym kroku normować otrzymany wektor. Normowanie będzie odbywało się zgodnie z formułą
+\[
+    \tilde{x}^{(k)} = \frac{x^{(k)}}{||x^{(k)}||}.
+\]
+Po tej modyfikacji kolejne przybliżenia będziemy otrzymywać z zależności
+\[
+    x^{(k+1)} = A \cdot \tilde{x}^{(k)}.
+\]
+Współrzędne wektora startowego, od którego zaczniemy przybliżanie, ustalimy losowo. Może się zdarzyć, że w konsekwencji nie uzyskamy zbieżności w metodzie potęgowej, ale szansa na to jest zaniedbywalnie mała.
+\\
+
+\noindent Obliczenia kończymy w momencie, gdy spełniona będzie nierówność
+\[
+    \left|\left| (\tilde{x}_i^{(k+1)})^{-1}|\tilde{x}_i^{(k+1)}|(\tilde{x}^{(k+1)}) -  (\tilde{x}_i^{(k)})^{-1}|\tilde{x}_i^{(k)}|(\tilde{x}^{(k)}) \right|\right| < d,
+\]
+gdzie $d$ jest parametrem określającym dokładność, a $|\tilde{x}_i^{(k)}| = \textrm{max}_{1 \leqslant j \leqslant n} |\tilde{x}_j^{(k)}|$.
+\\
+
+\noindent Mając przybliżenie wektora własnego $v \simeq x^{(k)}$, wartość własną otrzymujemy wykorzystując zależność
+\[
+    \lambda = \frac{v^TAv}{v^Tv}.
+\]
+
+\subsection{Wyznaczanie najmniejszej wartości własnej}
+Przypomnijmy zależność między wartościami własnymi macierzy $A$ oraz macierzy $A^{-1}$. Z definicji mamy
+\[
+    \lambda \cdot v = A \cdot v.
+\]
+Przekształcamy definicję równoważnie
+\[
+    A^{-1} \cdot \lambda \cdot v = A^{-1} \cdot A \cdot v,
+\]
+dla niezerowych wartości własnych otrzymujemy
+\[
+    \frac{1}{\lambda} \cdot v = A^{-1} \cdot v.
+\]
+W praktyce oznacza to, że wartości własne macierzy $A^{-1}$ są odwrotnościami wartości własnych macierzy $A$.
+
+\subsubsection{Odwrotna metoda potęgowa}
+Metoda potęgowa pozwala na znalezienie największej wartości własnej. Korzystając z wyprowadzenia we wstępie do sekcji 3.2 wiemy, że wartości własne macierzy $A^{-1}$ są odwrotnościami wartości własnych macierzy $A$. Zatem jeśli zastosujemy metodę potęgową do macierzy $A^{-1}$ i znajdziemy jej największą wartość własną, to biorąc jej odwrotność otrzymamy najmniejszą wartość własną macierzy $A$. Taka zmodyfikowana metoda potęgowa nosi nazwę odwrotnej metody potęgowej. \\
+
+\noindent Chcąc zastosować metodę potęgową do macierzy $A^{-1}$ kolejne przybliżenia wektora własnego otrzymywalibyśmy z zależności
+\[
+    x^{(k+1)} = A^{-1} \cdot \tilde{x}^{(k)},
+\]
+co jest równoważne z
+\begin{equation}
+    A \cdot x^{(k+1)} = \tilde{x}^{(k)}.
+\end{equation}
+Wyznaczanie macierzy odwrotnej jest operacją numerycznie niebezpieczną, ze względu na możliwość pojawienia się znaczących błędów. Zatem zajmiemy się rozwiązaniem równoważnego układu (1), w którym szukamy wektora $x^{(k+1)}$. \\
+
+\noindent Układ równań (1) zdecydujemy się rozwiązać za pomocą rozkładu Cholesky'ego - Banachiewicza. Istotnie, otrzymamy
+\[
+    A = LL^T,
+\]
+gdzie $L$ jest macierzą dolnotrójkątną. \\
+
+\noindent Rozkład wykonujemy tylko na samym początku metody znajdowania wartości własnej, natomiast w każdym kroku rozwiązujemy układy równań
+\[
+    Ly = \tilde{x}^{(k)}, \quad L^Tx^{(k+1)} = y
+\]
+oraz normujemy otrzymany wektor $x^{(k+1)}$. \\
+
+\noindent Dalsze procedury są analogiczne jak w metodzie potęgowej.
+
+\subsection{Wskaźnik uwarunkowania macierzy}
+Wskaźnik uwarunkowania macierzy A wyraża się wzorem
+\[
+    \textrm{cond}_2(A) = \lambda_{min}^{-1}\lambda_{max}.
+\]
+
+\section{Opis eksperymentów i wyniki}
+\subsection{Macierze diagonalne}
+O macierzach diagonalnych wiemy, że ich wartości własne są elementami z głównej przekątnej. Sprawdźmy (tab. 1), ile potrzeba iteracji dla różnej wielkości macierzy, aby osiągnąć warunek stopu $d = 1e-14$ przy obliczaniu największej i najmniejszej wartości własnej.
+
+\medskip
+\begin{center}
+\begin{tabular}{ | c | c | c | } 
+  \hline
+  Wielkość macierzy $n$ & Iteracje - $\lambda_{max}$ & Iteracje - $\lambda_{min}$ \\
+  \hline
+   5 & 246 & 246 \\ 
+  \hline
+   10 & 486 & 486 \\
+  \hline
+   20 & 760 & 760 \\
+  \hline
+   40 & 367 & 367 \\
+  \hline
+   80 & 1525 & 1525 \\
+  \hline
+   100 & 1434 & 1434 \\
+  \hline
+   200 & 8793 & 8793 \\
+  \hline
+   500 & 17553 & 17553 \\
+  \hline
+\end{tabular}
+
+\medskip
+\medskip
+
+\caption{Tab. 1. Iteracje dla różnej wielkości macierzy diagonalnych.}
+\end{center}
+\medskip
+
+\noindent Popatrzmy na błędy w stosunku do wartości dokładnych (tab. 2.). Pamiętajmy, że obliczenia są wykonywane na komputerze w podwójnej precyzji. Błędy dla wartości własnych to błędy bezwzględne, natomiast dla wskaźnika uwarunkowania to błedy względne (wskaźniki moga być bardzo duże, ale względne odchylenia są małe).
+
+\medskip
+\begin{center}
+\begin{tabular}{ | c | c | c | c | } 
+  \hline
+  Wielkość macierzy $n$ & Błąd - $\lambda_{max}$ & Błąd - $\lambda_{min}$ & Błąd - cond_2($A$) \\
+  \hline
+   5 & 0 & 0 & 0 \\ 
+  \hline
+   10 & 0 & 0 & 0 \\
+  \hline
+   20 & 0 & 0 & 0 \\
+  \hline
+   40 & 0 & 0 & 0 \\
+  \hline
+   80 & 0 & 0 & 0 \\
+  \hline
+   100 & 0 & 0 & 0 \\
+  \hline
+   200 & 0 & 0 & 0 \\
+  \hline
+   500 & 0 & 0 & 0 \\
+  \hline
+\end{tabular}
+
+\medskip
+\medskip
+
+\caption{Tab. 2. Błędy obliczania poszczególnych parametrów dla różnej wielkości macierzy diagonalnych.}
+\end{center}
+\medskip
+
+\subsection{Macierze o wiadomych wartościach własnych I}
+Mając do dyspozycji środowisko Matlab oraz galerię macierzy testowych, jesteśmy w stanie generować macierze o wiadomych wartościach własnych. W tabelach tab. 3. oraz tab. 4. zebrano wyniki badań dokładności metod dla wspomnianych macierzy. Zamierzamy osiągnąć $d = 1e-14$.
+
+\medskip
+\begin{center}
+\begin{tabular}{ | c | c | c | } 
+  \hline
+  Wielkość macierzy $n$ & Iteracje - $\lambda_{max}$ & Iteracje - $\lambda_{min}$ \\
+  \hline
+   5 & 47 & 47 \\ 
+  \hline
+   10 & 235 & 235 \\
+  \hline
+   20 & 373 & 373 \\
+  \hline
+   40 & 290 & 290 \\
+  \hline
+   80 & 6118 & 6118 \\
+  \hline
+   100 & 1394 & 1394 \\
+  \hline
+   200 & 2662 & 2662 \\
+  \hline
+\end{tabular}
+
+\medskip
+\medskip
+
+\caption{Tab. 3. Iteracje dla różnej wielkości macierzy o wiadomych wartościach własnych.}
+\end{center}
+
+\newpage
+
+\noindent Popatrzmy na błędy w stosunku do wartości dokładnych (tab. 4.).
+
+\begin{center}
+\begin{tabular}{ | c | c | c | c | } 
+  \hline
+  Wielkość macierzy $n$ & Błąd - $\lambda_{max} \quad [\cdot 10^{-15}]$ & Błąd - $\lambda_{min} \quad [\cdot 10^{-15}]$ & Błąd - cond_2($A$) $\quad [\cdot 10^{-13}]$ \\
+  \hline
+   5 & 0.4441 & 0.4441 & 0.0261 \\ 
+  \hline
+   10 & 0.2220 & 0.0416 & 0.0054 \\
+  \hline
+   20 & 0 & 0.1110 & 0.0040 \\
+  \hline
+   40 & 0.4441 & 0.1943 & 0.1218 \\
+  \hline
+   80 & 0.4441 & 0.1041 & 0.0251 \\
+  \hline
+   100 & 0.4441 & 0.0056 & 0.0264 \\
+  \hline
+   200 & 0.8882 & 0.1388 & 0.3004 \\
+  \hline
+\end{tabular}
+
+\medskip
+\medskip
+
+\caption{Tab. 4. Błędy obliczania poszczególnych parametrów dla różnej wielkości macierzy o wiadomych wartościach własnych.}
+\end{center}
+
+\subsection{Macierze o wiadomych wartościach własnych II}
+Rozważymy teraz macierze \emph{minij} z galerii macierzy testowych. Wartości własne tego rodzaju macierzy są dane jawnie wzorem 
+\[
+ 0.25 \cdot \sec{(r \cdot \pi/(2n+1))^2},
+\]
+gdzie $n$ jest wielkoscia macierzy, a $r \in \{1,2,...,n\}$.
+
+\medskip
+\noindent Zamierzamy zakończyć obliczenia, gdy $d = 1e-15$.
+
+\begin{center}
+\begin{tabular}{ | c | c | c | } 
+  \hline
+  Wielkość macierzy $n$ & Iteracje - $\lambda_{max}$ & Iteracje - $\lambda_{min}$ \\
+  \hline
+   1 & 1 & 1 \\ 
+  \hline
+   5 & 17 & 17 \\
+  \hline
+   10 & 16 & 16 \\
+  \hline
+   20 & 17 & 17 \\
+  \hline
+   40 & 16 & 16 \\
+  \hline
+   80 & 17 & 17 \\
+  \hline
+   100 & 17 & 17 \\
+  \hline
+   130 & 17 & 17 \\
+  \hline
+\end{tabular}
+
+\medskip
+\medskip
+
+\caption{Tab. 5. Iteracje dla różnej wielkości macierzy o wiadomych wartościach własnych.}
+\end{center}
+\medskip
+
+\begin{center}
+\begin{tabular}{ | c | c | c | c | } 
+  \hline
+  Wielkość macierzy $n$ & Błąd - $\lambda_{max} \quad [\cdot 10^{-10}]$ & Błąd - $\lambda_{min} \quad [\cdot 10^{-13}]$ & Błąd - cond_2($A$) $\quad [\cdot 10^{-12}]$ \\
+  \hline
+   1 & 0.0000 & 0.0044 & 0 \\ 
+  \hline
+   5 & 0.0001 & 0.0006 & 0.0002 \\
+  \hline
+   10 & 0.0017 & 0.0022 & 0.0047 \\
+  \hline
+   20 & 0.0128 & 0.0050 & 0.0096 \\
+  \hline
+   40 & 0.0421 & 0.0233 & 0.0156 \\
+  \hline
+   80 & 0.0409 & 0.0305 & 0.0107 \\
+  \hline
+   100 & 0.8458 & 0.1105 & 0.0234 \\
+  \hline
+   130 & 0.9004 & 0.5840 & 0.2466 \\
+  \hline
+\end{tabular}
+
+\medskip
+\medskip
+
+\caption{Tab. 6. Błędy obliczania poszczególnych parametrów dla różnej wielkości macierzy o wiadomych wartościach własnych.}
+\end{center}
+\medskip
+
+\section{Wnioski}
+Poznając metody potęgową i odwrotną metodę potęgową nasuwają się przemyślenia, że są to bardzo proste w zrozumieniu i implementacji metody obliczania najmniejszej i największej wartości własnej macierzy. Jak pokazały eksperymenty jest to też wydajna metoda, dająca dobre rezultaty numeryczne. Mając do dyspozycji współczesne szybkie komputery i liczby zapisane za pomocą podwójnej precyzji jesteśmy w stanie powszechnie wykorzystywać opisane metody, na przykład do obliczania wskaźnika uwarunkowania macierzy (który z kolei przydaje się do określania własności numerycznych macierzy).
+
+\end{document}
